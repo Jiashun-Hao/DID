@@ -1,0 +1,1655 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>画面控制软件（单播版）</title>
+
+  <style>
+    :root{
+      --bg:#0f172a;
+      --panel:#111827;
+      --panel2:#0b1220;
+      --border:rgba(255,255,255,0.10);
+      --accent:#38bdf8;
+      --header:rgba(255,255,255,0.04);
+      --text:#e5e7eb;
+      --muted:#94a3b8;
+      --btn:#1f2937;
+      --cell:rgba(0,0,0,0.18);
+      --danger:#fb7185;
+      --ok:#34d399;
+    }
+    *{ box-sizing:border-box; }
+    body{
+      margin:0;
+      height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      background:radial-gradient(1200px 600px at 20% 10%, #1e293b, var(--bg));
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      color:var(--text);
+    }
+
+    .app{
+      width:min(3080px, 96vw);
+      height:min(1080px, 92vh);
+      background:linear-gradient(180deg, rgba(255,255,255,0.04), rgba(0,0,0,0.14));
+      border:1px solid rgba(255,255,255,0.08);
+      border-radius:18px;
+      display:flex;
+      position:relative;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.35);
+      backdrop-filter: blur(6px);
+      overflow:hidden;
+    }
+
+    .sidebar{
+      width:180px;
+      display:flex;
+      flex-direction:column;
+    }
+    .sidebar.left{
+      border-right:2px solid rgba(0,0,0,.35);
+    }
+    .sidebar.right{
+      border-left:2px solid rgba(0,0,0,.35);
+    }
+
+    .header{
+      height:54px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      background:rgba(0,0,0,.12);
+      font-weight:700;
+      letter-spacing:1px;
+      border-bottom:2px solid rgba(0,0,0,.35);
+      user-select:none;
+      position:relative;
+      gap:10px;
+    }
+
+    .header .edit-mini{
+      position:absolute;
+      right:10px;
+      top:50%;
+      transform:translateY(-50%);
+      width:28px;
+      height:28px;
+      border-radius:10px;
+      border:1px solid rgba(255,255,255,0.18);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      font-size:13px;
+      opacity:.85;
+      cursor:pointer;
+      background:rgba(0,0,0,0.18);
+    }
+    .header .edit-mini:hover{
+      opacity:1;
+      border-color:rgba(56,189,248,0.55);
+    }
+
+    .list{
+      flex:1;
+      background:rgba(0,0,0,0.18);
+      padding:10px 10px;
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+      overflow:auto;
+    }
+
+    .btn{
+      height:46px;
+      border:1px solid rgba(255,255,255,0.10);
+      background:linear-gradient(180deg, rgba(255,255,255,0.06), rgba(0,0,0,0.22));
+      color:var(--text);
+      font-weight:600;
+      cursor:pointer;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      user-select:none;
+      transition:transform .06s ease, box-shadow .15s ease, border-color .15s ease, opacity .15s ease;
+      border-radius:12px;
+      padding:0 10px;
+      text-align:center;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.25);
+      position:relative;
+    }
+    .btn:active{ transform:scale(0.99); }
+
+    .btn.dragging{
+      opacity:.55;
+      border-color:rgba(56,189,248,0.55);
+      box-shadow:0 0 0 3px rgba(255,212,0,.12) inset;
+    }
+
+    .btn.active{
+      border-color:rgba(56,189,248,0.55);
+      box-shadow:0 0 0 2px rgba(56,189,248,0.18) inset;
+    }
+
+    .btn small{
+      position:absolute;
+      bottom:8px;
+      right:10px;
+      font-size:10px;
+      color:rgba(255,255,255,.55);
+      letter-spacing:.4px;
+    }
+
+    .center{
+      flex:1;
+      background:rgba(0,0,0,0.10);
+      position:relative;
+      display:flex;
+      padding:0;
+      overflow:hidden;
+    }
+
+    .display-wrap{
+      flex:1;
+      border-left:2px solid rgba(0,0,0,.35);
+      border-right:2px solid rgba(0,0,0,.35);
+      display:flex;
+      padding-top:48px;
+      padding-left:14px;
+      padding-right:14px;
+      padding-bottom:14px;
+      align-items:center;
+      justify-content:center;
+    }
+
+    /* ✅ 画布：按墙体比例显示 */
+    .display-canvas{
+      width:100%;
+      max-height:100%;
+      aspect-ratio: 3840 / 1080; /* 默认 2块屏 */
+      position:relative;
+      border-radius:16px;
+      overflow:hidden;
+      border:2px solid rgba(0,0,0,.35);
+      background:rgba(0,0,0,0.10);
+      box-shadow: inset 0 0 0 2px rgba(255,255,255,0.04);
+    }
+
+    .win{
+      position:absolute;
+      background:rgba(0,0,0,0.18);
+      border:2px solid rgba(0,0,0,.35);
+      border-radius:14px;
+      overflow:hidden;
+      user-select:none;
+      display:flex;
+      flex-direction:column;
+      min-width:30px;
+      min-height:30px;
+    }
+
+    .win.drop-over{
+      outline:3px solid rgba(255,212,0,.65);
+      outline-offset:-3px;
+      box-shadow:0 0 0 9999px rgba(255,212,0,.03) inset;
+    }
+
+    .win-header{
+      height:34px;
+      padding:0 10px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:8px;
+      background:rgba(0,0,0,.18);
+      border-bottom:1px solid rgba(255,255,255,.08);
+      cursor:default;
+    }
+    .win-title{
+      font-size:12px;
+      font-weight:800;
+      opacity:.92;
+      letter-spacing:.6px;
+    }
+
+    .win-actions{
+      display:flex;
+      gap:8px;
+      align-items:center;
+    }
+
+    .chip{
+      font-size:11px;
+      padding:4px 8px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,0.12);
+      background:rgba(0,0,0,0.12);
+      color:rgba(255,255,255,.9);
+      max-width:200px;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+
+    .xbtn{
+      width:22px;
+      height:22px;
+      border-radius:8px;
+      border:1px solid rgba(255,255,255,0.20);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      font-size:12px;
+      opacity:.8;
+      cursor:pointer;
+      background:rgba(0,0,0,0.12);
+    }
+    .xbtn:hover{
+      opacity:1;
+      border-color:rgba(56,189,248,0.55);
+    }
+
+    .win-body{
+      flex:1;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:10px;
+      position:relative;
+    }
+
+    .bind-text{
+      font-size:18px;
+      padding:10px;
+      text-align:center;
+      line-height:1.35;
+      word-break:break-word;
+      opacity:.95;
+    }
+
+    .geom-text{
+      position:absolute;
+      left:10px;
+      bottom:10px;
+      font-size:11px;
+      color:rgba(255,255,255,.85);
+      background:rgba(0,0,0,.18);
+      border:1px solid rgba(255,255,255,.12);
+      padding:4px 8px;
+      border-radius:999px;
+    }
+
+    .resize-handle{
+      position:absolute;
+      right:6px;
+      bottom:6px;
+      width:16px;
+      height:16px;
+      border-radius:6px;
+      border:1px solid rgba(255,255,255,0.22);
+      background:rgba(56,189,248,0.20);
+      cursor:nwse-resize;
+      display:none;
+    }
+
+    .edit-on .resize-handle{ display:block; }
+    .edit-on .win-header{ cursor:move; }
+
+    /* ✅ 编辑模式：不透明（更清晰） */
+    .edit-on .win{
+      background:var(--panel2);
+      border-color:rgba(56,189,248,0.35);
+    }
+    .edit-on .win-header{
+      background:var(--panel);
+      border-bottom-color:rgba(255,255,255,0.10);
+    }
+
+    /* ✅ 禁用态（编辑预设时，把无关按钮禁用） */
+    .mini.disabled{
+      opacity:.45;
+      pointer-events:none;
+      filter:saturate(0.6);
+    }
+    .btn.disabled{
+      opacity:.45;
+      pointer-events:none;
+      filter:saturate(0.6);
+    }
+
+    .edit-mini.disabled{
+      opacity:.45;
+      pointer-events:none;
+      filter:saturate(0.6);
+    }
+
+    /* ✅ 选中窗口（用于删除） */
+    .win.selected{
+      outline:3px solid rgba(56,189,248,0.85);
+      outline-offset:-3px;
+      box-shadow:0 0 0 9999px rgba(56,189,248,0.04) inset;
+    }
+
+    .topbar{
+      position:absolute;
+      left:0;
+      right:0;
+      top:0;
+      height:48px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      padding:0 12px;
+      font-size:13px;
+      color:rgba(255,255,255,.92);
+      background:rgba(0,0,0,0.14);
+      border-bottom:1px solid rgba(255,255,255,.08);
+      z-index:5;
+    }
+
+    .status{
+      max-width:58%;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+
+    .actions{
+      display:flex;
+      gap:8px;
+      align-items:center;
+    }
+
+    .mini{
+      font-size:12px;
+      padding:8px 12px;
+      border:1px solid rgba(255,255,255,0.12);
+      border-radius:999px;
+      cursor:pointer;
+      user-select:none;
+      opacity:.95;
+      background:rgba(0,0,0,0.22);
+      transition: transform .05s ease, border-color .2s ease, box-shadow .2s ease;
+    }
+    .mini:hover{
+      opacity:1;
+      border-color:rgba(56,189,248,0.55);
+    }
+    .mini.on{
+      border-color:rgba(56,189,248,0.70);
+      box-shadow:0 0 0 2px rgba(56,189,248,0.12) inset;
+    }
+
+    .hint{
+      position:absolute;
+      left:12px;
+      bottom:10px;
+      font-size:12px;
+      color:var(--muted);
+      opacity:.95;
+    }
+
+    /* ✅ Modal */
+    .modal-mask{
+      position:absolute;
+      inset:0;
+      background:rgba(0,0,0,0.55);
+      display:none;
+      align-items:center;
+      justify-content:center;
+      z-index:50;
+      padding:14px;
+    }
+    .modal-mask.show{ display:flex; }
+
+    .modal{
+      width:min(860px, 96vw);
+      background:linear-gradient(180deg, rgba(255,255,255,0.05), rgba(0,0,0,0.20));
+      border:1px solid rgba(255,255,255,0.12);
+      border-radius:18px;
+      box-shadow: 0 10px 50px rgba(0,0,0,0.55);
+      overflow:hidden;
+    }
+
+    .modal-hd{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      padding:14px 16px;
+      background:rgba(0,0,0,0.18);
+      border-bottom:1px solid rgba(255,255,255,0.08);
+      font-weight:800;
+      letter-spacing:.5px;
+    }
+
+    .modal-bd{
+      padding:14px 16px;
+      max-height:min(64vh, 640px);
+      overflow:auto;
+    }
+
+    .row{
+      display:grid;
+      grid-template-columns: 1.1fr 1.2fr 120px 74px;
+      gap:10px;
+      align-items:center;
+      padding:10px;
+      border:1px solid rgba(255,255,255,0.08);
+      border-radius:14px;
+      background:rgba(0,0,0,0.14);
+      margin-bottom:10px;
+    }
+
+    .row input{
+      width:100%;
+      height:36px;
+      padding:0 10px;
+      border-radius:12px;
+      border:1px solid rgba(255,255,255,0.12);
+      outline:none;
+      background:rgba(0,0,0,0.18);
+      color:rgba(255,255,255,.95);
+      font-weight:600;
+    }
+
+    .row .op{
+      height:36px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      border-radius:12px;
+      border:1px solid rgba(255,255,255,0.12);
+      background:rgba(0,0,0,0.18);
+      cursor:pointer;
+      user-select:none;
+      font-weight:700;
+      opacity:.95;
+    }
+    .row .op:hover{
+      border-color:rgba(56,189,248,0.55);
+    }
+    .row .op.danger:hover{
+      border-color:rgba(251,113,133,0.65);
+    }
+
+    .modal-ft{
+      padding:12px 16px 16px;
+      display:flex;
+      justify-content:flex-end;
+      gap:10px;
+    }
+
+    .footbtn{
+      height:38px;
+      padding:0 14px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,0.12);
+      background:rgba(0,0,0,0.18);
+      cursor:pointer;
+      user-select:none;
+      font-weight:800;
+      color:rgba(255,255,255,.92);
+    }
+    .footbtn:hover{ border-color:rgba(56,189,248,0.55); }
+  
+    /* ✅ 编辑预设：网格辅助线（默认 20px 小格 + 200px 大格） */
+    .display-canvas.edit-on{
+      background-image:
+        linear-gradient(rgba(255,255,255,.055) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.055) 1px, transparent 1px),
+        linear-gradient(rgba(255,255,255,.085) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.085) 1px, transparent 1px);
+      background-size: 40px 40px, 40px 40px, 200px 200px, 200px 200px;
+      background-position: 0 0, 0 0, 0 0, 0 0;
+    }
+
+    /* ✅ 动态对齐辅助线（吸附时显示） */
+    .guide{
+      position:absolute;
+      z-index:9;
+      pointer-events:none;
+      display:none;
+      opacity:.95;
+      background:rgba(56,189,248,.85);
+      box-shadow:0 0 0 1px rgba(56,189,248,.25), 0 0 18px rgba(56,189,248,.22);
+    }
+    .guide.v{ top:0; bottom:0; width:2px; }
+    .guide.h{ left:0; right:0; height:2px; }
+
+  </style>
+</head>
+
+<body>
+  <div class="app">
+
+    <!-- 左侧：输入源 -->
+    <div class="sidebar left">
+      <div class="header">
+        输入源
+        <div class="edit-mini" id="btnEditSources" title="编辑输入源">✎</div>
+      </div>
+      <div class="list" id="inputList"></div>
+    </div>
+
+    <!-- 中间：显示区 -->
+    <div class="center">
+      <div class="topbar">
+        <div class="status" id="statusBar">✅ 正在加载...</div>
+        <div class="actions">
+          <div class="mini" id="btnEditPreset">编辑预设</div>
+                    <div class="mini" id="btnRestorePreset" title="恢复该预设的默认窗口布局">恢复默认</div>
+          <div class="mini" id="btnAddWindow" title="在当前预设中添加一个窗口">+窗口</div>
+          <div class="mini" id="btnDelWindow" title="删除选中的窗口（先点击选中）">-窗口</div>
+          <div class="mini" id="btnApplyPreset">下发预设</div>
+          <div class="mini" id="btnGotoPTZ">🎛️ PTZ 遥控器</div>
+          <div class="mini" id="btnClearAll">清屏</div>
+          <div class="mini" id="btnResetLocal">重置本地</div>
+        </div>
+      </div>
+
+      <div class="display-wrap">
+        <div class="display-canvas" id="displayCanvas"></div>
+      </div>
+
+      <div class="hint">
+        ✅ 清屏后每个窗口都会“按需重建”：第一次拖拽该窗口会 openwindow，之后拖拽才 switchvideo
+      </div>
+    </div>
+
+    <!-- 右侧：预设 -->
+    <div class="sidebar right">
+      <div class="header">预设</div>
+      <div class="list" id="presetList"></div>
+    </div>
+
+    <!-- ✅ 输入源编辑弹窗 -->
+    <div class="modal-mask" id="modalSources">
+      <div class="modal">
+        <div class="modal-hd">
+          <div>输入源编辑（名字 / IP）</div>
+          <div class="xbtn" id="btnCloseSources">✕</div>
+        </div>
+
+        <div class="modal-bd" id="sourcesBody"></div>
+
+        <div class="modal-ft">
+          <div class="footbtn" id="btnAddSource">+ 添加输入源</div>
+          <div class="footbtn" id="btnRefreshSources">刷新</div>
+          <div class="footbtn" id="btnDoneSources">完成</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const API_BASE = "";
+    const STREAM = 0;
+
+    // ✅ 墙体尺寸（用于坐标换算）
+    const WALL_W = 3840;
+    const WALL_H = 1080;
+
+    // ✅ 输入源：从后端 /api/sources 获取
+    let INPUT_SOURCES = [];
+
+    // ✅ 逐窗口记录：该 window_id 是否已经 openwindow 创建过
+    let openedWindows = new Set();
+
+    // ✅ 预设：从后端 /api/presets 获取
+    let PRESETS = [];
+
+    // 当前选中预设
+    let currentPresetIndex = 0;
+    let mapping = {};               // cell-id -> encoder_ip（当前预设）
+    let windows = [];               // 当前预设 windows
+
+    // 编辑模式（允许拖拽移动/缩放布局）
+    let editMode = false;
+
+    // ✅ 选中窗口（用于删除）
+    let selectedWindowId = null;
+
+    // ✅ 记录“默认预设布局”（页面初始化时快照，用于恢复默认）
+    let DEFAULT_PRESET_SNAPSHOT = {};
+
+    // DOM
+    const inputListEl = document.getElementById("inputList");
+    const presetListEl = document.getElementById("presetList");
+    const displayCanvasEl = document.getElementById("displayCanvas");
+    const statusBarEl = document.getElementById("statusBar");
+    const btnClearAll = document.getElementById("btnClearAll");
+    const btnResetLocal = document.getElementById("btnResetLocal");
+    const btnGotoPTZ = document.getElementById("btnGotoPTZ");
+    const btnEditPreset = document.getElementById("btnEditPreset");
+    const btnRestorePreset = document.getElementById("btnRestorePreset");
+    const btnAddWindow = document.getElementById("btnAddWindow");
+    const btnDelWindow = document.getElementById("btnDelWindow");
+    const btnApplyPreset = document.getElementById("btnApplyPreset");
+
+    // 输入源弹窗 DOM
+    const btnEditSources = document.getElementById("btnEditSources");
+    const modalSources = document.getElementById("modalSources");
+    const sourcesBody = document.getElementById("sourcesBody");
+    const btnCloseSources = document.getElementById("btnCloseSources");
+    const btnDoneSources = document.getElementById("btnDoneSources");
+    const btnAddSource = document.getElementById("btnAddSource");
+    const btnRefreshSources = document.getElementById("btnRefreshSources");
+
+    function api(path){ return API_BASE + path; }
+    function setStatus(text){ statusBarEl.textContent = text; }
+
+    function setDisabled(el, disabled){
+      if(!el) return;
+      el.classList.toggle("disabled", !!disabled);
+    }
+
+    function updateEditUI(){
+      // ✅ 编辑预设时：禁用无关按钮
+      setDisabled(btnApplyPreset, editMode);
+      setDisabled(btnGotoPTZ, editMode);
+      setDisabled(btnClearAll, editMode);
+      setDisabled(btnResetLocal, editMode);
+      setDisabled(btnEditSources, editMode);
+
+      setDisabled(btnRestorePreset, !editMode);
+      // ✅ 仅编辑时可用
+      setDisabled(btnAddWindow, !editMode);
+      setDisabled(btnDelWindow, !editMode);
+
+      // 列表重渲染以应用禁用态
+      renderPresets();
+      renderInputs();
+    }
+
+    function saveLocal(){
+      localStorage.setItem("wall_preset_idx", String(currentPresetIndex));
+      localStorage.setItem("wall_mapping_" + PRESETS[currentPresetIndex]?.name, JSON.stringify(mapping));
+      localStorage.setItem("wall_windows_" + PRESETS[currentPresetIndex]?.name, JSON.stringify(windows));
+    }
+
+    function loadLocal(){
+      try{
+        const idx = localStorage.getItem("wall_preset_idx");
+        if(idx !== null) currentPresetIndex = parseInt(idx, 10) || 0;
+      }catch(_){}
+    }
+
+    async function requestJSON(method, path, payload){
+      const opt = { method, headers: { "Content-Type": "application/json" } };
+      if(payload !== undefined) opt.body = JSON.stringify(payload);
+      const res = await fetch(api(path), opt);
+      const data = await res.json().catch(() => ({}));
+      if(!res.ok){
+        throw new Error(data?.error || ("HTTP " + res.status));
+      }
+      return data;
+    }
+
+    
+    // =========================
+    // ✅ 编辑预设：网格吸附 + 边缘磁吸（Shift 临时关闭吸附）
+    // =========================
+    const GRID_STEP = 20;  // 网格步长（墙体像素）
+    const SNAP_DIST = 10;  // 磁吸阈值（墙体像素）
+
+    let guideVEl = null;
+    let guideHEl = null;
+
+    function hideGuides(){
+      if(guideVEl) guideVEl.style.display = "none";
+      if(guideHEl) guideHEl.style.display = "none";
+    }
+    function showGuideV(xWall){
+      if(!guideVEl) return;
+      guideVEl.style.display = "block";
+      guideVEl.style.left = wallToPctX(xWall) + "%";
+    }
+    function showGuideH(yWall){
+      if(!guideHEl) return;
+      guideHEl.style.display = "block";
+      guideHEl.style.top = wallToPctY(yWall) + "%";
+    }
+
+    function snapToGrid(v){
+      return Math.round(v / GRID_STEP) * GRID_STEP;
+    }
+
+    function buildTargets(excludeId){
+      const tx = [0, WALL_W/2, WALL_W];
+      const ty = [0, WALL_H/2, WALL_H];
+      windows.forEach(w=>{
+        const id = Number(w.id);
+        if(id === Number(excludeId)) return;
+        tx.push(w.x, w.x + w.width, w.x + w.width/2);
+        ty.push(w.y, w.y + w.height, w.y + w.height/2);
+      });
+      return { tx, ty };
+    }
+
+    // ✅ 对齐吸附（移动）：让“左/右/中心”尽量贴到目标线
+    function snapMove(winId, x, y, w, h){
+      const { tx, ty } = buildTargets(winId);
+
+      let bestDx = 0, bestDy = 0;
+      let bestAbsX = SNAP_DIST + 1;
+      let bestAbsY = SNAP_DIST + 1;
+      let guideX = null, guideY = null;
+
+      // X 方向：尝试对齐 left / right / center
+      const left = x;
+      const right = x + w;
+      const cx = x + w/2;
+
+      for(const t of tx){
+        const cands = [
+          {d: t - left,  g: t},
+          {d: t - right, g: t},
+          {d: t - cx,    g: t},
+        ];
+        for(const c of cands){
+          const ad = Math.abs(c.d);
+          if(ad < bestAbsX){
+            bestAbsX = ad;
+            bestDx = c.d;
+            guideX = c.g;
+          }
+        }
+      }
+
+      // Y 方向：尝试对齐 top / bottom / center
+      const top = y;
+      const bottom = y + h;
+      const cy = y + h/2;
+
+      for(const t of ty){
+        const cands = [
+          {d: t - top,    g: t},
+          {d: t - bottom, g: t},
+          {d: t - cy,     g: t},
+        ];
+        for(const c of cands){
+          const ad = Math.abs(c.d);
+          if(ad < bestAbsY){
+            bestAbsY = ad;
+            bestDy = c.d;
+            guideY = c.g;
+          }
+        }
+      }
+
+      if(bestAbsX <= SNAP_DIST){ x = x + bestDx; showGuideV(guideX); } else { if(guideVEl) guideVEl.style.display="none"; }
+      if(bestAbsY <= SNAP_DIST){ y = y + bestDy; showGuideH(guideY); } else { if(guideHEl) guideHEl.style.display="none"; }
+
+      // clamp
+      x = clamp(Math.round(x), 0, WALL_W - w);
+      y = clamp(Math.round(y), 0, WALL_H - h);
+      return { x, y };
+    }
+
+    // ✅ 对齐吸附（缩放）：右/下边缘贴到目标线
+    function snapResize(winId, x, y, w, h){
+      const { tx, ty } = buildTargets(winId);
+
+      let bestDw = 0, bestDh = 0;
+      let bestAbsX = SNAP_DIST + 1;
+      let bestAbsY = SNAP_DIST + 1;
+      let guideX = null, guideY = null;
+
+      const right = x + w;
+      const bottom = y + h;
+
+      for(const t of tx){
+        const d = t - right;
+        const ad = Math.abs(d);
+        if(ad < bestAbsX){
+          bestAbsX = ad;
+          bestDw = d;
+          guideX = t;
+        }
+      }
+      for(const t of ty){
+        const d = t - bottom;
+        const ad = Math.abs(d);
+        if(ad < bestAbsY){
+          bestAbsY = ad;
+          bestDh = d;
+          guideY = t;
+        }
+      }
+
+      if(bestAbsX <= SNAP_DIST){ w = w + bestDw; showGuideV(guideX); } else { if(guideVEl) guideVEl.style.display="none"; }
+      if(bestAbsY <= SNAP_DIST){ h = h + bestDh; showGuideH(guideY); } else { if(guideHEl) guideHEl.style.display="none"; }
+
+      // clamp
+      const minW = 120, minH = 90;
+      w = clamp(Math.round(w), minW, WALL_W - x);
+      h = clamp(Math.round(h), minH, WALL_H - y);
+
+      return { w, h };
+    }
+
+// =========================
+    // ✅ 输入源：加载 + 渲染 + CRUD
+    // =========================
+    async function loadSources(){
+      const data = await requestJSON("GET", "/api/sources");
+      INPUT_SOURCES = (data.sources || []).map(s => ({
+        id: s.id,
+        label: s.label || s.encoder_ip,
+        encoder_ip: s.encoder_ip
+      }));
+
+      if(INPUT_SOURCES.length === 0){
+        INPUT_SOURCES = [{ id:0, label:"192.168.5.51", encoder_ip:"192.168.5.51" }];
+      }
+    }
+
+    function renderInputs(){
+      inputListEl.innerHTML = "";
+
+      INPUT_SOURCES.forEach((src) => {
+        const btn = document.createElement("div");
+        btn.className = "btn";
+        btn.textContent = src.label || src.encoder_ip;
+
+        // ✅ 输入源列表：只显示名字（IP 仅在编辑弹窗中查看）
+
+        btn.draggable = !editMode; // ✅ 编辑预设时禁用拖拽（避免误操作）
+
+        btn.addEventListener("dragstart", (e) => {
+          if(editMode){
+            e.preventDefault();
+            return;
+          }
+          btn.classList.add("dragging");
+          e.dataTransfer.effectAllowed = "copy";
+          e.dataTransfer.setData("text/plain", JSON.stringify(src));
+          setStatus(`正在拖拽输入源：${src.label} (${src.encoder_ip})`);
+        });
+
+        btn.addEventListener("dragend", () => {
+          btn.classList.remove("dragging");
+          setStatus("✅ 拖拽输入源到窗口即可切换画面");
+        });
+
+        inputListEl.appendChild(btn);
+      });
+    }
+
+    function openSourcesModal(){
+      modalSources.classList.add("show");
+      renderSourcesEditor();
+    }
+    function closeSourcesModal(){
+      modalSources.classList.remove("show");
+    }
+
+    function makeRow(item){
+      const row = document.createElement("div");
+      row.className = "row";
+      row.dataset.id = String(item.id || 0);
+
+      const inputLabel = document.createElement("input");
+      inputLabel.placeholder = "名字（显示用）";
+      inputLabel.value = item.label || "";
+
+      const inputIp = document.createElement("input");
+      inputIp.placeholder = "IP地址（例如 192.168.5.51）";
+      inputIp.value = item.encoder_ip || "";
+
+      const btnSave = document.createElement("div");
+      btnSave.className = "op";
+      btnSave.textContent = "保存";
+
+      const btnDel = document.createElement("div");
+      btnDel.className = "op danger";
+      btnDel.textContent = "删除";
+
+      btnSave.addEventListener("click", async () => {
+        try{
+          const label = inputLabel.value.trim();
+          const encoder_ip = inputIp.value.trim();
+          if(!encoder_ip){
+            alert("encoder_ip 不能为空");
+            return;
+          }
+
+          if(item.id && item.id !== 0){
+            await requestJSON("PUT", "/api/sources/" + item.id, { label, encoder_ip });
+          }else{
+            await requestJSON("POST", "/api/sources", { label, encoder_ip });
+          }
+
+          await loadSources();
+          renderInputs();
+          renderSourcesEditor();
+          setStatus("✅ 输入源已保存并同步后端");
+        }catch(err){
+          alert("保存失败：" + err.message);
+        }
+      });
+
+      btnDel.addEventListener("click", async () => {
+        if(!item.id || item.id === 0){
+          row.remove();
+          return;
+        }
+        if(!confirm("确定删除该输入源吗？")){
+          return;
+        }
+        try{
+          await requestJSON("DELETE", "/api/sources/" + item.id);
+          await loadSources();
+          renderInputs();
+          renderSourcesEditor();
+          setStatus("✅ 输入源已删除并同步后端");
+        }catch(err){
+          alert("删除失败：" + err.message);
+        }
+      });
+
+      row.appendChild(inputLabel);
+      row.appendChild(inputIp);
+      row.appendChild(btnSave);
+      row.appendChild(btnDel);
+
+      return row;
+    }
+
+    function renderSourcesEditor(){
+      sourcesBody.innerHTML = "";
+      INPUT_SOURCES.forEach(s => {
+        sourcesBody.appendChild(makeRow(s));
+      });
+    }
+
+    // =========================
+    // ✅ 预设：加载 + 渲染
+    // =========================
+    async function loadPresets(){
+      const data = await requestJSON("GET", "/api/presets");
+      PRESETS = (data.presets || []).map(p => ({
+        name: p.name,
+        windows: Array.isArray(p.windows) ? p.windows : [],
+        mapping: p.mapping || {}
+      }));
+
+      if(PRESETS.length === 0){
+        throw new Error("后端没有预设数据");
+      }
+    }
+
+    function deepCopy(obj){
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function snapshotDefaultPresets(){
+      DEFAULT_PRESET_SNAPSHOT = {};
+      PRESETS.forEach(p => {
+        DEFAULT_PRESET_SNAPSHOT[p.name] = deepCopy(p.windows || []);
+      });
+    }
+
+    function getDefaultWindows(presetName){
+      // 1) 页面初始化快照（最推荐）
+      if(DEFAULT_PRESET_SNAPSHOT[presetName]){
+        return deepCopy(DEFAULT_PRESET_SNAPSHOT[presetName]);
+      }
+
+      // 2) 兜底：内置默认布局（与你的后端默认一致）
+      const BUILT_IN = {
+        "Preset1": [
+          {"id":0,"x":0,"y":0,"width":1920,"height":1080},
+          {"id":1,"x":1920,"y":0,"width":1920,"height":1080},
+        ],
+        "Preset2": [
+          {"id":0,"x":0,"y":0,"width":1920,"height":540},
+          {"id":1,"x":1920,"y":0,"width":1920,"height":540},
+          {"id":2,"x":0,"y":540,"width":1920,"height":540},
+          {"id":3,"x":1920,"y":540,"width":1920,"height":540},
+        ],
+        "Preset3": [
+          {"id":0,"x":0,"y":0,"width":3840,"height":1080},
+        ],
+        "Preset4": [
+          {"id":0,"x":0,"y":0,"width":1920,"height":540},
+          {"id":1,"x":0,"y":540,"width":1920,"height":540},
+          {"id":2,"x":1920,"y":0,"width":1920,"height":1080},
+        ],
+      };
+      return deepCopy(BUILT_IN[presetName] || []);
+    }
+
+    function renderPresets(){
+      presetListEl.innerHTML = "";
+
+      PRESETS.forEach((p, idx) => {
+        const btn = document.createElement("div");
+        btn.className = "btn";
+        btn.textContent = p.name;
+        if(idx === currentPresetIndex) btn.classList.add("active");
+
+        // ✅ 编辑预设时：禁止切换到其它预设（避免把布局改乱）
+        if(editMode && idx !== currentPresetIndex){
+          btn.classList.add("disabled");
+        }
+
+        btn.addEventListener("click", () => {
+          if(editMode && idx !== currentPresetIndex){
+            setStatus("🛠️ 正在编辑预设：请先退出编辑模式，再切换预设");
+            return;
+          }
+          currentPresetIndex = idx;
+          localStorage.setItem("wall_preset_idx", String(currentPresetIndex));
+          renderPresets();
+          applyPresetLocal(idx);
+        });
+
+        presetListEl.appendChild(btn);
+      });
+    }
+
+    function loadPresetLocalFallback(presetName){
+      // 1) 优先本地 windows（用户可能临时改了但未保存）
+      let localWindows = null;
+      let localMapping = null;
+      try{
+        const w = localStorage.getItem("wall_windows_" + presetName);
+        if(w) localWindows = JSON.parse(w);
+      }catch(_){}
+
+      try{
+        const mp = localStorage.getItem("wall_mapping_" + presetName);
+        if(mp) localMapping = JSON.parse(mp);
+      }catch(_){}
+
+      return { localWindows, localMapping };
+    }
+
+    function applyPresetLocal(idx){
+      const p = PRESETS[idx];
+
+      const { localWindows, localMapping } = loadPresetLocalFallback(p.name);
+
+      // windows：本地优先，否则后端
+      windows = Array.isArray(localWindows) && localWindows.length ? localWindows : JSON.parse(JSON.stringify(p.windows));
+
+      // mapping：本地优先，否则后端
+      mapping = (localMapping && typeof localMapping === "object") ? localMapping : (p.mapping || {});
+
+      // 如果 mapping 为空，默认绑定到第一个输入源
+      if(Object.keys(mapping).length === 0){
+        const first = INPUT_SOURCES[0]?.encoder_ip || "192.168.5.51";
+        mapping = {};
+        windows.forEach(w => mapping[`cell-${w.id}`] = first);
+      }
+
+      // ✅ 切换预设时：打开集合重置（因为设备端不一定存在）
+      openedWindows.clear();
+
+      renderWindows();
+      setStatus(`✅ 已切换 ${p.name}（拖拽输入源即可切换画面）`);
+      saveLocal();
+    }
+
+    // =========================
+    // ✅ 窗口渲染 + 拖拽绑定
+    // =========================
+    function wallToPctX(x){ return (x / WALL_W) * 100; }
+    function wallToPctY(y){ return (y / WALL_H) * 100; }
+    function wallToPctW(w){ return (w / WALL_W) * 100; }
+    function wallToPctH(h){ return (h / WALL_H) * 100; }
+
+    function findWindowById(id){
+      return windows.find(w => Number(w.id) === Number(id));
+    }
+
+    function renderWindows(){
+      displayCanvasEl.innerHTML = "";
+      displayCanvasEl.classList.toggle("edit-on", editMode);
+
+      // ✅ 辅助线（每次重绘都重新插入，避免 innerHTML 清空）
+      const gv = document.createElement("div");
+      gv.id = "guideV";
+      gv.className = "guide v";
+      const gh = document.createElement("div");
+      gh.id = "guideH";
+      gh.className = "guide h";
+      displayCanvasEl.appendChild(gv);
+      displayCanvasEl.appendChild(gh);
+      guideVEl = gv;
+      guideHEl = gh;
+
+windows.forEach((w) => {
+        const id = Number(w.id);
+        const cellId = "cell-" + id;
+
+        const win = document.createElement("div");
+        win.className = "win";
+        win.dataset.id = String(id);
+
+        // ✅ 选中态（用于删除窗口）
+        if(editMode && selectedWindowId !== null && Number(selectedWindowId) === id){
+          win.classList.add("selected");
+        }
+
+        win.style.left = wallToPctX(w.x) + "%";
+        win.style.top = wallToPctY(w.y) + "%";
+        win.style.width = wallToPctW(w.width) + "%";
+        win.style.height = wallToPctH(w.height) + "%";
+
+        // header
+        const hd = document.createElement("div");
+        hd.className = "win-header";
+
+        const title = document.createElement("div");
+        title.className = "win-title";
+        title.textContent = "Window-" + id;
+
+        const acts = document.createElement("div");
+        acts.className = "win-actions";
+
+        const chip = document.createElement("div");
+        chip.className = "chip";
+        chip.textContent = mapping[cellId] ? mapping[cellId] : "（未绑定）";
+
+        acts.appendChild(chip);
+
+        hd.appendChild(title);
+        hd.appendChild(acts);
+
+        // body
+        const bd = document.createElement("div");
+        bd.className = "win-body";
+
+        const bindText = document.createElement("div");
+        bindText.className = "bind-text";
+        bindText.textContent = mapping[cellId] ? mapping[cellId] : "（未绑定）";
+        bd.appendChild(bindText);
+
+        const geomText = document.createElement("div");
+        geomText.className = "geom-text";
+        geomText.textContent = `x:${w.x}, y:${w.y}, w:${w.width}, h:${w.height}`;
+        bd.appendChild(geomText);
+
+        // resize handle
+        const rh = document.createElement("div");
+        rh.className = "resize-handle";
+        bd.appendChild(rh);
+
+        win.appendChild(hd);
+        win.appendChild(bd);
+        displayCanvasEl.appendChild(win);
+
+        // ✅ 编辑模式：点击选中窗口（用于删除）
+        win.addEventListener("click", (e) => {
+          if(!editMode) return;
+          // 点击删除按钮等不触发选中
+          const t = e.target;
+          if(t && (t.classList?.contains("xbtn") || t.classList?.contains("chip"))) return;
+          selectedWindowId = id;
+          renderWindows();
+          setStatus(`🟦 已选中 Window-${id}（可点击“-窗口”删除）`);
+        });
+
+        // drop target
+        win.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          win.classList.add("drop-over");
+          e.dataTransfer.dropEffect = "copy";
+        });
+        win.addEventListener("dragleave", () => win.classList.remove("drop-over"));
+
+        win.addEventListener("drop", async (e) => {
+          e.preventDefault();
+          win.classList.remove("drop-over");
+
+          // ✅ 编辑预设时：禁用画面绑定（避免误拖）
+          if(editMode){
+            setStatus("🛠️ 编辑预设中：拖拽绑定已暂时禁用（退出编辑模式即可绑定画面）");
+            return;
+          }
+
+          let src = null;
+          try{
+            src = JSON.parse(e.dataTransfer.getData("text/plain"));
+          }catch(_){}
+
+          if(!src || !src.encoder_ip){
+            setStatus("❌ 拖拽数据无效");
+            return;
+          }
+
+          // UI 更新绑定
+          mapping[cellId] = src.encoder_ip;
+          chip.textContent = src.encoder_ip;
+          bindText.textContent = src.encoder_ip;
+          saveLocal();
+
+          const geom = { x:w.x, y:w.y, width:w.width, height:w.height };
+          try{
+            const needOpen = !openedWindows.has(id);
+            const apiPath = needOpen ? "/api/open_window" : "/api/bind_window";
+
+            setStatus(`⏳ ${needOpen ? "重建窗口" : "切换"}：window ${id} ← ${src.encoder_ip}`);
+
+            await requestJSON("POST", apiPath, {
+              window_id: id,
+              encoder_ip: src.encoder_ip,
+              stream: STREAM,
+              geom
+            });
+
+            openedWindows.add(id);
+            setStatus(`✅ 已完成：window ${id} ← ${src.encoder_ip}`);
+          }catch(err){
+            setStatus(`❌ 操作失败：${err.message}`);
+          }
+        });
+
+        // 编辑模式：拖动移动
+        if(editMode){
+          enableMove(win, hd, id, geomText);
+          enableResize(win, rh, id, geomText);
+
+          // ✅ 点击选中窗口（用于删除）
+          win.addEventListener("mousedown", (e) => {
+            // 只在编辑模式选择
+            if(!editMode) return;
+            selectedWindowId = id;
+            renderWindows();
+          });
+        }
+      });
+    }
+
+    function getScale(){
+      const rect = displayCanvasEl.getBoundingClientRect();
+      return {
+        sx: rect.width / WALL_W,
+        sy: rect.height / WALL_H,
+        rect
+      };
+    }
+
+    function clamp(v, min, max){ return Math.max(min, Math.min(max, v)); }
+
+    function enableMove(winEl, handleEl, winId, geomTextEl){
+      let dragging = false;
+      let startX = 0, startY = 0;
+      let startWx = 0, startWy = 0;
+
+      handleEl.addEventListener("mousedown", (e) => {
+        if(!editMode) return;
+        dragging = true;
+        const { rect } = getScale();
+        startX = e.clientX;
+        startY = e.clientY;
+
+        const w = findWindowById(winId);
+        startWx = w.x;
+        startWy = w.y;
+
+        e.preventDefault();
+      });
+
+      document.addEventListener("mousemove", (e) => {
+        if(!dragging) return;
+        const { sx, sy } = getScale();
+        const dx = (e.clientX - startX) / sx;
+        const dy = (e.clientY - startY) / sy;
+
+        const w = findWindowById(winId);
+        if(!w) return;
+
+        let nx = startWx + dx;
+        let ny = startWy + dy;
+
+        const snapEnabled = !e.shiftKey;
+        if(snapEnabled){
+          nx = snapToGrid(nx);
+          ny = snapToGrid(ny);
+        }else{
+          hideGuides();
+        }
+
+        // 先做边界 clamp，再做磁吸
+        nx = clamp(nx, 0, WALL_W - w.width);
+        ny = clamp(ny, 0, WALL_H - w.height);
+
+        if(snapEnabled){
+          const s = snapMove(winId, nx, ny, w.width, w.height);
+          nx = s.x; ny = s.y;
+        }
+
+        w.x = Math.round(nx);
+        w.y = Math.round(ny);
+
+        winEl.style.left = wallToPctX(w.x) + "%";
+        winEl.style.top = wallToPctY(w.y) + "%";
+        geomTextEl.textContent = `x:${w.x}, y:${w.y}, w:${w.width}, h:${w.height}`;
+      });
+
+      document.addEventListener("mouseup", () => {
+        if(!dragging) return;
+        dragging = false;
+        hideGuides();
+        saveLocal();
+      });
+    }
+
+    function enableResize(winEl, handleEl, winId, geomTextEl){
+      let resizing = false;
+      let startX = 0, startY = 0;
+      let startW = 0, startH = 0;
+
+      handleEl.addEventListener("mousedown", (e) => {
+        if(!editMode) return;
+        resizing = true;
+        startX = e.clientX;
+        startY = e.clientY;
+
+        const w = findWindowById(winId);
+        startW = w.width;
+        startH = w.height;
+
+        e.stopPropagation();
+        e.preventDefault();
+      });
+
+      document.addEventListener("mousemove", (e) => {
+        if(!resizing) return;
+        const { sx, sy } = getScale();
+        const dx = (e.clientX - startX) / sx;
+        const dy = (e.clientY - startY) / sy;
+
+        const w = findWindowById(winId);
+        if(!w) return;
+
+        const minW = 120, minH = 90;
+        let nw = startW + dx;
+        let nh = startH + dy;
+
+        const snapEnabled = !e.shiftKey;
+        if(snapEnabled){
+          nw = snapToGrid(nw);
+          nh = snapToGrid(nh);
+        }else{
+          hideGuides();
+        }
+
+        // clamp
+        nw = clamp(Math.round(nw), minW, WALL_W - w.x);
+        nh = clamp(Math.round(nh), minH, WALL_H - w.y);
+
+        if(snapEnabled){
+          const s = snapResize(winId, w.x, w.y, nw, nh);
+          nw = s.w; nh = s.h;
+        }
+
+        w.width  = nw;
+        w.height = nh;
+
+        winEl.style.width = wallToPctW(w.width) + "%";
+        winEl.style.height = wallToPctH(w.height) + "%";
+        geomTextEl.textContent = `x:${w.x}, y:${w.y}, w:${w.width}, h:${w.height}`;
+      });
+
+      document.addEventListener("mouseup", () => {
+        if(!resizing) return;
+        resizing = false;
+        hideGuides();
+        saveLocal();
+      });
+    }
+
+    // =========================
+    // ✅ 下发 / 保存预设（布局+绑定）
+    // =========================
+    async function applyPresetToDevice(){
+      const p = PRESETS[currentPresetIndex];
+      try{
+        setStatus(`⏳ 正在下发 ${p.name} ...`);
+        await requestJSON("POST", "/api/apply_preset", {
+          preset: p.name,
+          sources: mapping,
+          stream: STREAM
+        });
+
+        // 下发成功：可认为窗口已存在
+        openedWindows = new Set(windows.map(w => Number(w.id)));
+
+        setStatus(`✅ 已下发 ${p.name}`);
+      }catch(err){
+        setStatus(`❌ 下发失败：${err.message}`);
+      }
+    }
+
+    async function savePresetToBackend(){
+      const p = PRESETS[currentPresetIndex];
+      try{
+        setStatus(`⏳ 正在保存 ${p.name} ...`);
+        await requestJSON("POST", "/api/presets/" + encodeURIComponent(p.name) + "/save", {
+          windows,
+          mapping
+        });
+
+        // 同步 PRESETS 内存
+        p.windows = JSON.parse(JSON.stringify(windows));
+        p.mapping = JSON.parse(JSON.stringify(mapping));
+
+        setStatus(`✅ 已保存 ${p.name}（布局 + 绑定）`);
+      }catch(err){
+        setStatus(`❌ 保存失败：${err.message}`);
+      }
+    }
+
+    // =========================
+    // ✅ 清屏 / 重置本地
+    // =========================
+    btnClearAll.addEventListener("click", async () => {
+      try{
+        setStatus("⏳ 正在清屏...");
+        await requestJSON("POST", "/api/clear", {});
+
+        mapping = {};
+        saveLocal();
+        renderWindows();
+
+        openedWindows.clear();
+        setStatus("✅ 已清屏（每个窗口首次拖拽会自动重建）");
+      }catch(err){
+        setStatus(`❌ 清屏失败：${err.message}`);
+      }
+    });
+
+    btnResetLocal.addEventListener("click", () => {
+      const p = PRESETS[currentPresetIndex];
+      localStorage.removeItem("wall_mapping_" + p.name);
+      localStorage.removeItem("wall_windows_" + p.name);
+
+      mapping = {};
+      windows = JSON.parse(JSON.stringify(p.windows || []));
+      openedWindows.clear();
+
+      renderWindows();
+      setStatus("✅ 已重置本地（不影响设备画面）");
+    });
+
+    // =========================
+    // ✅ 恢复默认布局 / 添加删除窗口
+    // =========================
+    btnRestorePreset.addEventListener("click", () => {
+      const p = PRESETS[currentPresetIndex];
+      const defWins = getDefaultWindows(p.name);
+      if(!defWins || defWins.length === 0){
+        setStatus("⚠️ 没有找到该预设的默认布局");
+        return;
+      }
+
+      windows = defWins;
+      openedWindows.clear();
+      selectedWindowId = null;
+
+      // ✅ 绑定关系：尽量保留已有窗口的绑定
+      const first = INPUT_SOURCES[0]?.encoder_ip || "192.168.5.51";
+      const newMapping = {};
+      windows.forEach(w => {
+        const key = `cell-${w.id}`;
+        newMapping[key] = mapping[key] || first;
+      });
+      mapping = newMapping;
+
+      saveLocal();
+      renderWindows();
+      setStatus(`♻️ 已恢复 ${p.name} 的默认窗口布局（点击“保存预设”可写入后端）`);
+    });
+
+    btnAddWindow.addEventListener("click", () => {
+      if(!editMode) return;
+      const first = INPUT_SOURCES[0]?.encoder_ip || "192.168.5.51";
+      const maxId = windows.reduce((m, w) => Math.max(m, Number(w.id)), -1);
+      const newId = maxId + 1;
+
+      const newW = 960;
+      const newH = 540;
+      const newWin = {
+        id: newId,
+        x: Math.round((WALL_W - newW) / 2),
+        y: Math.round((WALL_H - newH) / 2),
+        width: newW,
+        height: newH,
+      };
+
+      windows.push(newWin);
+      mapping[`cell-${newId}`] = first;
+      selectedWindowId = newId;
+
+      saveLocal();
+      renderWindows();
+      setStatus(`➕ 已添加 Window-${newId}（可拖动/缩放，保存预设后写入后端）`);
+    });
+
+    btnDelWindow.addEventListener("click", () => {
+      if(!editMode) return;
+      if(selectedWindowId === null){
+        setStatus("⚠️ 请先点击选中一个窗口，再删除");
+        return;
+      }
+      const id = Number(selectedWindowId);
+      if(!confirm(`确定删除 Window-${id} 吗？`)) return;
+
+      windows = windows.filter(w => Number(w.id) !== id);
+      delete mapping[`cell-${id}`];
+      openedWindows.delete(id);
+      selectedWindowId = null;
+
+      saveLocal();
+      renderWindows();
+      setStatus(`🗑️ 已删除 Window-${id}（点击“保存预设”可写入后端）`);
+    });
+
+    // =========================
+    // ✅ 页面跳转：到 PTZ 遥控器
+    // =========================
+    btnGotoPTZ.addEventListener("click", () => {
+      window.location.href = "http://127.0.0.1:5000/";
+    });
+
+    // 编辑预设（进入编辑 / 退出自动保存）
+    btnEditPreset.addEventListener("click", async () => {
+      // 防止编辑模式中误触其他禁用按钮
+      if(btnEditPreset.classList.contains("disabled")) return;
+
+      if(!editMode){
+        // 进入编辑
+        editMode = true;
+        btnEditPreset.classList.add("on");
+        btnEditPreset.textContent = "完成并保存";
+        setStatus("🛠️ 已进入预设编辑模式：可拖动移动 / 缩放窗口（退出时会自动保存）");
+        renderWindows();
+        updateEditUI();
+        return;
+      }
+
+      // 退出编辑：自动保存
+      try{
+        btnEditPreset.classList.add("disabled");
+        setStatus("💾 正在自动保存当前预设...");
+        await savePresetToBackend(true);
+        setStatus("✅ 已自动保存并退出编辑模式");
+      }catch(err){
+        console.error(err);
+        setStatus("⚠️ 自动保存失败（网络或后端错误），已保留编辑状态");
+        btnEditPreset.classList.remove("disabled");
+        return; // 保持编辑状态
+      }
+
+      editMode = false;
+      selectedWindowId = null;
+      btnEditPreset.classList.remove("on");
+      btnEditPreset.classList.remove("disabled");
+      btnEditPreset.textContent = "编辑预设";
+      renderWindows();
+      updateEditUI();
+    });
+
+btnApplyPreset.addEventListener("click", applyPresetToDevice);
+
+    // 输入源弹窗
+    btnEditSources.addEventListener("click", openSourcesModal);
+    btnCloseSources.addEventListener("click", closeSourcesModal);
+    btnDoneSources.addEventListener("click", closeSourcesModal);
+    modalSources.addEventListener("click", (e) => {
+      if(e.target === modalSources) closeSourcesModal();
+    });
+
+    btnAddSource.addEventListener("click", () => {
+      const temp = { id: 0, label: "", encoder_ip: "" };
+      sourcesBody.appendChild(makeRow(temp));
+    });
+
+    btnRefreshSources.addEventListener("click", async () => {
+      try{
+        await loadSources();
+        renderInputs();
+        renderSourcesEditor();
+      }catch(err){
+        alert("刷新失败：" + err.message);
+      }
+    });
+
+    // =========================
+    // ✅ init
+    // =========================
+    async function init(){
+      try{
+        loadLocal();
+        await loadSources();
+        await loadPresets();
+
+        // ✅ 记录默认布局快照（用于“恢复默认”）
+        snapshotDefaultPresets();
+
+        // 防止 idx 越界
+        if(currentPresetIndex < 0) currentPresetIndex = 0;
+        if(currentPresetIndex >= PRESETS.length) currentPresetIndex = 0;
+
+        renderInputs();
+        renderPresets();
+        applyPresetLocal(currentPresetIndex);
+        updateEditUI();
+        setStatus("✅ 初始化完成：拖拽输入源到窗口即可切换画面");
+      }catch(err){
+        setStatus("❌ 初始化失败：" + err.message);
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
